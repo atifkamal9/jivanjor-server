@@ -1,6 +1,9 @@
 import express from 'express';
-import cors from 'cors';
 import { errorHandler } from './middleware/errorHandler';
+import {
+  apiCorsMiddleware,
+  apiSecurityAndCacheMiddleware,
+} from './middleware/securityHeaders';
 import { AppError, HttpCode } from './utils/errors';
 
 // Import routers
@@ -25,7 +28,9 @@ import pincodeRouter from './routes/pincode.routes';
 const app = express();
 
 // Global Middlewares
-app.use(cors());
+app.disable('x-powered-by');
+app.use(apiSecurityAndCacheMiddleware);
+app.use(apiCorsMiddleware);
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
