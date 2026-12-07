@@ -9,17 +9,17 @@ router.use(protect, restrictToUpload);
 
 /**
  * POST /api/upload
- * Upload an image or video to Supabase Storage.
+ * Upload an image, video, document, or archive to configured storage (local disk by default).
  * Form fields:
  *   - file    (required) — the file to upload
- *   - bucket  (optional) — storage bucket, defaults to "media"
+ *   - bucket  (optional) — storage bucket/namespace, defaults to "media"
  *   - folder  (optional) — sub-folder path, e.g. "products", "blog"
  */
 router.post('/', multerUpload.single('file'), UploadController.upload);
 
 /**
  * DELETE /api/upload
- * Delete a file from Supabase Storage.
+ * Delete a file from configured storage.
  * Body: { path: string, bucket?: string }
  */
 router.delete('/', UploadController.delete);
