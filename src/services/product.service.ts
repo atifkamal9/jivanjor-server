@@ -13,6 +13,7 @@ export interface ProductQueryParams {
   search?: string;
   page?: string;
   limit?: string;
+  visibleOnly?: string | boolean;
 }
 
 export class ProductService {
@@ -20,7 +21,7 @@ export class ProductService {
    * Get all products with optional filters and pagination
    */
   static async getAll(params: ProductQueryParams) {
-    const { categoryId, materialId, search, page = '1', limit = '10' } = params;
+    const { categoryId, materialId, search, page = '1', limit = '10', visibleOnly } = params;
 
     const pageNum = parseInt(page, 10);
     const limitNum = parseInt(limit, 10);
@@ -29,8 +30,22 @@ export class ProductService {
     // Build Prisma query filter object
     const whereClause: any = {};
 
+    if (visibleOnly === 'true' || visibleOnly === true) {
+      whereClause.isVisible = true;
+      whereClause.category = {
+        isVisible: true,
+        OR: [
+          { parentId: null },
+          { parent: { isVisible: true } },
+        ],
+      };
+    }
+
     if (categoryId) {
-      whereClause.categoryId = categoryId;
+      whereClause.OR = [
+        { categoryId: categoryId },
+        { categoryIds: { has: categoryId } },
+      ];
     }
 
     if (materialId) {
@@ -38,10 +53,19 @@ export class ProductService {
     }
 
     if (search) {
-      whereClause.OR = [
-        { name: { contains: search } },
-        { description: { contains: search } },
+      const searchOR = [
+        { name: { contains: search, mode: 'insensitive' } },
+        { description: { contains: search, mode: 'insensitive' } },
       ];
+      if (whereClause.OR) {
+        whereClause.AND = [
+          { OR: whereClause.OR },
+          { OR: searchOR }
+        ];
+        delete whereClause.OR;
+      } else {
+        whereClause.OR = searchOR;
+      }
     }
 
     // Run parallel queries for pagination metadata and results
@@ -49,7 +73,7 @@ export class ProductService {
       prisma.product.count({ where: whereClause }),
       prisma.product.findMany({
         where: whereClause,
-        orderBy: { name: 'asc' },
+        orderBy: { updatedAt: 'desc' },
         skip,
         take: limitNum,
         include: {
@@ -112,7 +136,12 @@ export class ProductService {
    * Create a product
    */
   static async create(input: CreateProductInput) {
-    const { name, description, categoryId, materialId, metadata } = input;
+    const { name, description, categoryId, materialId, metadata, image } = input;
+    const isVisibleInput = (input as any).isVisible;
+    const rawCategoryIds: string[] = (input as any).categoryIds || (input as any).category_ids || [];
+    const finalCategoryIds = rawCategoryIds.length > 0
+      ? Array.from(new Set(rawCategoryIds)).filter(Boolean)
+      : [categoryId].filter(Boolean);
     const slug = slugify(name);
 
     // 1. Check slug uniqueness
@@ -142,14 +171,22 @@ export class ProductService {
     }
 
     // 4. Create product
+    const shortDescription = (input as any).shortDescription || (input as any).short_description || null;
+    const rightChoice = (input as any).rightChoice !== undefined ? (input as any).rightChoice : (input as any).right_choice;
+
     return prisma.product.create({
       data: {
         name,
         slug,
         description,
+        shortDescription,
         categoryId,
+        categoryIds: finalCategoryIds,
         materialId,
         metadata: metadata,
+        rightChoice: rightChoice || undefined,
+        image,
+        isVisible: isVisibleInput !== undefined ? isVisibleInput : true,
       },
     });
   }
@@ -158,7 +195,9 @@ export class ProductService {
    * Update product
    */
   static async update(id: string, input: UpdateProductInput) {
-    const { name, description, categoryId, materialId, metadata } = input;
+    const { name, description, categoryId, materialId, metadata, image } = input;
+    const isVisibleInput = (input as any).isVisible;
+    const rawCategoryIds: string[] = (input as any).categoryIds || (input as any).category_ids;
 
     // 1. Verify product exists
     const product = await prisma.product.findUnique({
@@ -179,6 +218,12 @@ export class ProductService {
         throw new AppError('Category not found', HttpCode.NOT_FOUND);
       }
       dataToUpdate.categoryId = categoryId;
+    }
+
+    if (rawCategoryIds !== undefined) {
+      dataToUpdate.categoryIds = Array.from(new Set(rawCategoryIds)).filter(Boolean);
+    } else if (categoryId) {
+      dataToUpdate.categoryIds = Array.from(new Set([categoryId, ...product.categoryIds])).filter(Boolean);
     }
 
     // 3. Validate new material
@@ -215,8 +260,26 @@ export class ProductService {
       dataToUpdate.description = description;
     }
 
+    const shortDescription = (input as any).shortDescription !== undefined ? (input as any).shortDescription : (input as any).short_description;
+    if (shortDescription !== undefined) {
+      dataToUpdate.shortDescription = shortDescription || null;
+    }
+
     if (metadata !== undefined) {
       dataToUpdate.metadata = metadata;
+    }
+
+    const rightChoice = (input as any).rightChoice !== undefined ? (input as any).rightChoice : (input as any).right_choice;
+    if (rightChoice !== undefined) {
+      dataToUpdate.rightChoice = rightChoice;
+    }
+
+    if (image !== undefined) {
+      dataToUpdate.image = image;
+    }
+
+    if (isVisibleInput !== undefined) {
+      dataToUpdate.isVisible = isVisibleInput;
     }
 
     return prisma.product.update({

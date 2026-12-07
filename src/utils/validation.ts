@@ -9,7 +9,28 @@ export const registerSchema = z.object({
     name: z.string().min(2, 'Name must be at least 2 characters'),
     email: z.string().email('Invalid email format'),
     password: z.string().min(6, 'Password must be at least 6 characters'),
-    role: z.enum(['ADMIN', 'USER']).optional(),
+    role: z.enum(['SUPER_ADMIN', 'ADMIN', 'USER']).optional(),
+    permissions: z.array(z.string()).optional(),
+  }),
+});
+
+export const createUserSchema = z.object({
+  body: z.object({
+    name: z.string().min(2, 'Name must be at least 2 characters'),
+    email: z.string().email('Invalid email format'),
+    password: z.string().min(6, 'Password must be at least 6 characters'),
+    role: z.enum(['SUPER_ADMIN', 'ADMIN', 'USER']).optional(),
+    permissions: z.array(z.string()).optional(),
+  }),
+});
+
+export const updateUserSchema = z.object({
+  body: z.object({
+    name: z.string().min(2, 'Name must be at least 2 characters').optional(),
+    email: z.string().email('Invalid email format').optional(),
+    password: z.string().min(6, 'Password must be at least 6 characters').optional().nullable(),
+    role: z.enum(['SUPER_ADMIN', 'ADMIN', 'USER']).optional(),
+    permissions: z.array(z.string()).optional(),
   }),
 });
 
@@ -29,6 +50,12 @@ export const createCategorySchema = z.object({
     name: z.string().min(2, 'Category name must be at least 2 characters'),
     parentId: z.string().uuid('Invalid parent category ID').nullable().optional(),
     description: z.string().optional(),
+    tagline: z.string().optional().nullable(),
+    icon: z.string().optional().nullable(),
+    image: z.string().optional().nullable(),
+    displayOrder: z.number().int().optional(),
+    display_order: z.number().int().optional(),
+    sections: z.union([z.record(z.any()), z.array(z.any())]).nullable().optional(),
   }),
 });
 
@@ -37,6 +64,22 @@ export const updateCategorySchema = z.object({
     name: z.string().min(2, 'Category name must be at least 2 characters').optional(),
     parentId: z.string().uuid('Invalid parent category ID').nullable().optional(),
     description: z.string().optional(),
+    tagline: z.string().optional().nullable(),
+    icon: z.string().optional().nullable(),
+    image: z.string().optional().nullable(),
+    displayOrder: z.number().int().optional(),
+    display_order: z.number().int().optional(),
+  }),
+});
+
+export const reorderCategoriesSchema = z.object({
+  body: z.object({
+    items: z.array(
+      z.object({
+        id: z.string().min(1, 'Category ID is required'),
+        displayOrder: z.number().int(),
+      })
+    ).min(1, 'Items array cannot be empty'),
   }),
 });
 
@@ -65,20 +108,34 @@ export const updateMaterialSchema = z.object({
 export const createProductSchema = z.object({
   body: z.object({
     name: z.string().min(2, 'Product name must be at least 2 characters'),
-    description: z.string().min(5, 'Description must be at least 5 characters'),
-    categoryId: z.string().uuid('Invalid category ID'),
-    materialId: z.string().uuid('Invalid material ID').nullable().optional(),
-    metadata: z.record(z.any()).optional(), // JSON object for dynamic specs
+    description: z.string().min(1, 'Description is required'),
+    shortDescription: z.string().nullable().optional(),
+    short_description: z.string().nullable().optional(),
+    categoryId: z.string().min(1, 'Category ID is required'),
+    categoryIds: z.array(z.string()).optional(),
+    category_ids: z.array(z.string()).optional(),
+    materialId: z.string().nullable().optional(),
+    metadata: z.record(z.any()).optional(),
+    rightChoice: z.any().optional(),
+    right_choice: z.any().optional(),
+    image: z.string().nullable().optional(),
   }),
 });
 
 export const updateProductSchema = z.object({
   body: z.object({
     name: z.string().min(2, 'Product name must be at least 2 characters').optional(),
-    description: z.string().min(5, 'Description must be at least 5 characters').optional(),
-    categoryId: z.string().uuid('Invalid category ID').optional(),
-    materialId: z.string().uuid('Invalid material ID').nullable().optional(),
+    description: z.string().optional(),
+    shortDescription: z.string().nullable().optional(),
+    short_description: z.string().nullable().optional(),
+    categoryId: z.string().optional(),
+    categoryIds: z.array(z.string()).optional(),
+    category_ids: z.array(z.string()).optional(),
+    materialId: z.string().nullable().optional(),
     metadata: z.record(z.any()).optional(),
+    rightChoice: z.any().optional(),
+    right_choice: z.any().optional(),
+    image: z.string().nullable().optional(),
   }),
 });
 
@@ -127,22 +184,40 @@ export const updateIssueSchema = z.object({
 export const createBlogSchema = z.object({
   body: z.object({
     title: z.string().min(2, 'Title must be at least 2 characters'),
+    slug: z.string().optional().nullable(),
     content: z.string().min(10, 'Content must be at least 10 characters'),
     category: z.string().min(2, 'Category must be at least 2 characters'),
     tags: z.array(z.string()).optional(),
     author: z.string().min(2, 'Author must be at least 2 characters'),
-    publishDate: z.string().datetime('Invalid publish date format').optional(),
+    authorDescription: z.string().optional().nullable(),
+    author_description: z.string().optional().nullable(),
+    authorAvatar: z.string().optional().nullable(),
+    author_avatar: z.string().optional().nullable(),
+    publishDate: z.string().optional().nullable(),
+    image: z.string().optional().nullable(),
+    headerImage: z.string().optional().nullable(),
+    header_image: z.string().optional().nullable(),
+    tldr: z.string().optional().nullable(),
   }),
 });
 
 export const updateBlogSchema = z.object({
   body: z.object({
     title: z.string().min(2, 'Title must be at least 2 characters').optional(),
+    slug: z.string().optional().nullable(),
     content: z.string().min(10, 'Content must be at least 10 characters').optional(),
     category: z.string().min(2, 'Category must be at least 2 characters').optional(),
     tags: z.array(z.string()).optional(),
     author: z.string().min(2, 'Author must be at least 2 characters').optional(),
-    publishDate: z.string().datetime('Invalid publish date format').optional(),
+    authorDescription: z.string().optional().nullable(),
+    author_description: z.string().optional().nullable(),
+    authorAvatar: z.string().optional().nullable(),
+    author_avatar: z.string().optional().nullable(),
+    publishDate: z.string().optional().nullable(),
+    image: z.string().optional().nullable(),
+    headerImage: z.string().optional().nullable(),
+    header_image: z.string().optional().nullable(),
+    tldr: z.string().optional().nullable(),
   }),
 });
 
@@ -153,10 +228,11 @@ export const updateBlogSchema = z.object({
 export const createOrUpdateSEOSchema = z.object({
   body: z.object({
     pageType: z.enum(['PRODUCT', 'CATEGORY', 'MATERIAL', 'USE_CASE', 'ISSUE', 'BLOG', 'STATIC']),
-    pageId: z.string().uuid('Invalid page ID').nullable().optional(),
+    pageId: z.string().nullable().optional(),
     metaTitle: z.string().min(2, 'Meta title must be at least 2 characters'),
     metaDescription: z.string().min(5, 'Meta description must be at least 5 characters'),
     canonicalUrl: z.string().url('Invalid canonical URL format').nullable().optional(),
+    image: z.string().nullable().optional(),
   }),
 });
 
@@ -167,15 +243,20 @@ export const createOrUpdateSEOSchema = z.object({
 export const createPageSchema = z.object({
   body: z.object({
     title: z.string().min(2, 'Title must be at least 2 characters'),
+    slug: z.string().min(1, 'Slug is required').regex(/^[a-z0-9-]+$/, 'Slug must be lowercase alphanumeric with hyphens only'),
     description: z.string().optional(),
+    activeTemplateId: z.string().uuid('Invalid template ID').nullable().optional(),
+    sections: z.union([z.record(z.any()), z.array(z.any())]).nullable().optional(),
   }),
 });
 
 export const updatePageSchema = z.object({
   body: z.object({
     title: z.string().min(2, 'Title must be at least 2 characters').optional(),
+    slug: z.string().min(1).regex(/^[a-z0-9-]+$/).optional(),
     description: z.string().optional(),
     activeTemplateId: z.string().uuid('Invalid template ID').nullable().optional(),
+    sections: z.union([z.record(z.any()), z.array(z.any())]).nullable().optional(),
   }),
 });
 

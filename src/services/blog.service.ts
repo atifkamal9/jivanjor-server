@@ -106,15 +106,25 @@ export class BlogService {
    * Create blog post
    */
   static async create(input: CreateBlogInput) {
-    const { title, content, category, tags, author, publishDate } = input;
-    const slug = slugify(title);
+    const { title, content, category, tags, author, publishDate, image, tldr } = input;
+    const authorDescription = input.authorDescription || input.author_description || null;
+    const authorAvatar = input.authorAvatar || input.author_avatar || null;
+    const headerImage = input.headerImage || input.header_image || null;
+
+    // Use custom slug if provided, otherwise generate from title
+    const rawSlug = typeof input.slug === 'string' ? input.slug.trim() : '';
+    const slug = rawSlug ? slugify(rawSlug) : slugify(title);
+
+    if (!slug) {
+      throw new AppError('Unable to generate a valid slug. Please provide a title or custom slug.', HttpCode.BAD_REQUEST);
+    }
 
     // Validate slug uniqueness
     const existing = await prisma.blogPost.findUnique({
       where: { slug },
     });
     if (existing) {
-      throw new AppError(`Blog post slug '${slug}' already exists. Please choose a different title.`, HttpCode.CONFLICT);
+      throw new AppError(`Blog post slug '${slug}' already exists. Please choose a different slug or title.`, HttpCode.CONFLICT);
     }
 
     return prisma.blogPost.create({
@@ -125,7 +135,12 @@ export class BlogService {
         category,
         tags: tags ? JSON.parse(JSON.stringify(tags)) : null,
         author,
+        authorDescription,
+        authorAvatar,
         publishDate: publishDate ? new Date(publishDate) : new Date(),
+        image,
+        headerImage,
+        tldr,
       },
     });
   }
@@ -134,7 +149,9 @@ export class BlogService {
    * Update blog post
    */
   static async update(id: string, input: UpdateBlogInput) {
-    const { title, content, category, tags, author, publishDate } = input;
+    const { title, content, category, tags, author, publishDate, image, tldr } = input;
+    const authorDescription = input.authorDescription !== undefined ? input.authorDescription : input.author_description;
+    const authorAvatar = input.authorAvatar !== undefined ? input.authorAvatar : input.author_avatar;
 
     // Verify blog exists
     const blog = await prisma.blogPost.findUnique({
@@ -146,20 +163,27 @@ export class BlogService {
 
     const dataToUpdate: any = {};
 
-    if (title) {
-      const slug = slugify(title);
-      if (slug !== blog.slug) {
-        const existing = await prisma.blogPost.findUnique({
-          where: { slug },
-        });
-        if (existing) {
-          throw new AppError(`Blog post slug '${slug}' already exists.`, HttpCode.CONFLICT);
-        }
-        dataToUpdate.title = title;
-        dataToUpdate.slug = slug;
-      } else {
-        dataToUpdate.title = title;
+    // Determine target slug if user explicitly provided a slug or changed title
+    let targetSlug: string | undefined;
+
+    if (typeof input.slug === 'string' && input.slug.trim() !== '') {
+      targetSlug = slugify(input.slug.trim());
+    } else if (input.slug === '' && title) {
+      targetSlug = slugify(title);
+    }
+
+    if (targetSlug && targetSlug !== blog.slug) {
+      const existing = await prisma.blogPost.findUnique({
+        where: { slug: targetSlug },
+      });
+      if (existing && existing.id !== id) {
+        throw new AppError(`Blog post slug '${targetSlug}' already exists. Please choose a different slug.`, HttpCode.CONFLICT);
       }
+      dataToUpdate.slug = targetSlug;
+    }
+
+    if (title) {
+      dataToUpdate.title = title;
     }
 
     if (content) {
@@ -178,8 +202,29 @@ export class BlogService {
       dataToUpdate.author = author;
     }
 
+    if (authorDescription !== undefined) {
+      dataToUpdate.authorDescription = authorDescription;
+    }
+
+    if (authorAvatar !== undefined) {
+      dataToUpdate.authorAvatar = authorAvatar;
+    }
+
     if (publishDate) {
       dataToUpdate.publishDate = new Date(publishDate);
+    }
+
+    if (image !== undefined) {
+      dataToUpdate.image = image;
+    }
+
+    const headerImage = input.headerImage !== undefined ? input.headerImage : input.header_image;
+    if (headerImage !== undefined) {
+      dataToUpdate.headerImage = headerImage;
+    }
+
+    if (tldr !== undefined) {
+      dataToUpdate.tldr = tldr;
     }
 
     return prisma.blogPost.update({

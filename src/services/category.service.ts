@@ -23,9 +23,15 @@ export class CategoryService {
   /**
    * Get all categories
    */
-  static async getAll(treeMode = false) {
+  static async getAll(treeMode = false, visibleOnly = false) {
+    const whereClause: any = {};
+    if (visibleOnly) {
+      whereClause.isVisible = true;
+    }
+
     const categories = await prisma.productCategory.findMany({
-      orderBy: { name: 'asc' },
+      where: whereClause,
+      orderBy: [{ displayOrder: 'asc' }, { name: 'asc' }],
       include: {
         _count: {
           select: { products: true },
@@ -70,7 +76,13 @@ export class CategoryService {
    * Create a new category
    */
   static async create(input: CreateCategoryInput) {
-    const { name, parentId, description } = input;
+    const { name, parentId, description, tagline, icon, image, displayOrder, display_order } = input as any;
+    const finalDisplayOrder = displayOrder !== undefined ? displayOrder : (display_order !== undefined ? display_order : 0);
+    const isVisibleInput = (input as any).isVisible;
+    const hideInMenuInput = (input as any).hideInMenu;
+    const finalIsVisible = isVisibleInput !== undefined ? isVisibleInput : (hideInMenuInput !== undefined ? !hideInMenuInput : true);
+    const finalIcon = icon !== undefined ? icon : (image !== undefined ? image : null);
+
     const slug = slugify(name);
 
     // Check slug uniqueness
@@ -97,6 +109,10 @@ export class CategoryService {
         slug,
         parentId,
         description,
+        tagline: tagline || null,
+        icon: finalIcon || null,
+        displayOrder: finalDisplayOrder,
+        isVisible: finalIsVisible,
       },
     });
   }
@@ -105,7 +121,10 @@ export class CategoryService {
    * Update category
    */
   static async update(id: string, input: UpdateCategoryInput) {
-    const { name, parentId, description } = input;
+    const { name, parentId, description, tagline, icon, image, displayOrder, display_order } = input as any;
+    const finalDisplayOrder = displayOrder !== undefined ? displayOrder : display_order;
+    const isVisibleInput = (input as any).isVisible;
+    const hideInMenuInput = (input as any).hideInMenu;
 
     // 1. Verify category exists
     const category = await prisma.productCategory.findUnique({
@@ -155,6 +174,25 @@ export class CategoryService {
       dataToUpdate.description = description;
     }
 
+    if (tagline !== undefined) {
+      dataToUpdate.tagline = tagline || null;
+    }
+
+    // 4. Handle icon / image update
+    if (icon !== undefined || image !== undefined) {
+      const finalIcon = icon !== undefined ? icon : image;
+      dataToUpdate.icon = finalIcon || null;
+    }
+    if (finalDisplayOrder !== undefined) {
+      dataToUpdate.displayOrder = finalDisplayOrder;
+    }
+
+    if (isVisibleInput !== undefined) {
+      dataToUpdate.isVisible = isVisibleInput;
+    } else if (hideInMenuInput !== undefined) {
+      dataToUpdate.isVisible = !hideInMenuInput;
+    }
+
     return prisma.productCategory.update({
       where: { id },
       data: dataToUpdate,
@@ -164,6 +202,22 @@ export class CategoryService {
   /**
    * Delete category
    */
+  
+  /**
+   * Reorder categories batch
+   */
+  static async reorder(items: { id: string; displayOrder: number }[]) {
+    await prisma.$transaction(
+      items.map((item) =>
+        prisma.productCategory.update({
+          where: { id: item.id },
+          data: { displayOrder: item.displayOrder },
+        })
+      )
+    );
+    return true;
+  }
+
   static async delete(id: string) {
     const category = await prisma.productCategory.findUnique({
       where: { id },
