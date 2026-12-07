@@ -14,6 +14,11 @@ export const env = {
   DATABASE_URL: process.env.DATABASE_URL || 'postgresql://postgres:password@localhost:5432/jivanjor',
   JWT_SECRET: process.env.JWT_SECRET || 'jivanjor_development_secret_key_987654321_abc_xyz',
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
+  STORAGE_PROVIDER: (process.env.STORAGE_PROVIDER || 'local').toLowerCase() === 'supabase' ? 'supabase' : 'local',
+  UPLOAD_DIR: path.resolve(
+    process.env.MEDIA_STORAGE_DIR || process.env.UPLOAD_DIR || path.join(process.cwd(), 'uploads')
+  ),
+  MEDIA_PUBLIC_BASE_URL: (process.env.MEDIA_PUBLIC_BASE_URL || '').trim().replace(/\/+$/, ''),
   SUPABASE_URL: process.env.SUPABASE_URL || '',
   SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
 
@@ -35,8 +40,11 @@ export const env = {
 if (!process.env.DATABASE_URL && env.NODE_ENV === 'production') {
   console.warn('WARNING: DATABASE_URL is not set. Using default connection string.');
 }
-if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
-  console.warn('WARNING: SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is not set. File uploads will not work.');
+if (env.STORAGE_PROVIDER === 'supabase' && (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY)) {
+  console.warn('WARNING: STORAGE_PROVIDER=supabase but SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is not set. File uploads will not work.');
+}
+if (env.STORAGE_PROVIDER === 'local' && env.NODE_ENV === 'production' && !env.MEDIA_PUBLIC_BASE_URL) {
+  console.warn('WARNING: MEDIA_PUBLIC_BASE_URL is not set. Local uploads will infer the public URL from incoming request headers.');
 }
 if (env.ZOHO_SYNC_ENABLED && (!env.ZOHO_CLIENT_ID || !env.ZOHO_CLIENT_SECRET || !env.ZOHO_REFRESH_TOKEN)) {
   console.warn('WARNING: ZOHO_SYNC_ENABLED is true but Zoho OAuth credentials (CLIENT_ID, CLIENT_SECRET, REFRESH_TOKEN) are incomplete.');

@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import multer from 'multer';
 import { AppError, HttpCode } from '../utils/errors';
 import { ZodError } from 'zod';
 import { env } from '../config/env';
@@ -20,7 +21,19 @@ export const errorHandler = (
     });
   }
 
-  // 2. Zod Validation Errors
+  // 2. Multer File Upload Errors
+  if (err instanceof multer.MulterError) {
+    const message =
+      err.code === 'LIMIT_FILE_SIZE'
+        ? 'File too large. Maximum allowed size is 50MB.'
+        : `Upload error: ${err.message}`;
+    return res.status(HttpCode.BAD_REQUEST).json({
+      status: 'error',
+      message,
+    });
+  }
+
+  // 3. Zod Validation Errors
   if (err instanceof ZodError) {
     return res.status(HttpCode.BAD_REQUEST).json({
       status: 'error',

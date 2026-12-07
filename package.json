@@ -10,7 +10,11 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",
-    "db:seed": "ts-node prisma/seed.ts"
+    "db:seed": "ts-node prisma/seed.ts",
+    "media:migrate:dry-run": "node dist/scripts/migrate-supabase-media.js --dry-run",
+    "media:migrate": "node dist/scripts/migrate-supabase-media.js --apply",
+    "media:verify": "node dist/scripts/migrate-supabase-media.js --verify-only",
+    "media:rollback": "node dist/scripts/migrate-supabase-media.js --rollback"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.8.0",

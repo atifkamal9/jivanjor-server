@@ -4,6 +4,10 @@ node_modules/
 # Production Build Output
 dist/
 
+# Local Media Uploads & Migration Backups
+uploads/
+migration-backups/
+
 # Local Environment Variables & Secrets
 .env
 .env.local

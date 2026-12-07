@@ -4,6 +4,8 @@ import {
   apiCorsMiddleware,
   apiSecurityAndCacheMiddleware,
 } from './middleware/securityHeaders';
+import { createMediaStaticRouter } from './middleware/mediaStatic';
+import { UploadService } from './services/upload.service';
 import { AppError, HttpCode } from './utils/errors';
 
 // Import routers
@@ -27,18 +29,32 @@ import pincodeRouter from './routes/pincode.routes';
 
 const app = express();
 
+// Trust reverse-proxy headers (X-Forwarded-Proto, X-Forwarded-Host, X-Forwarded-For)
+app.set('trust proxy', 1);
+
 // Global Middlewares
 app.disable('x-powered-by');
+
+// Serve locally stored media files with dedicated caching & CORP headers
+const mediaStaticRouter = createMediaStaticRouter();
+app.use('/media', mediaStaticRouter);
+app.use('/api/media', mediaStaticRouter);
+
 app.use(apiSecurityAndCacheMiddleware);
 app.use(apiCorsMiddleware);
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
 // Health Check API
-app.get('/api/health', (_req, res) => {
-  res.status(200).json({
-    status: 'success',
-    message: 'Jivanjor Backend is healthy and running',
+app.get('/api/health', async (_req, res) => {
+  const storage = await UploadService.checkLocalStorageHealth();
+  const statusCode = storage.writable ? 200 : 503;
+  res.status(statusCode).json({
+    status: storage.writable ? 'success' : 'error',
+    message: storage.writable
+      ? 'Jivanjor Backend is healthy and running'
+      : 'Jivanjor Backend storage directory is not writable',
+    storage,
     timestamp: new Date().toISOString(),
   });
 });
